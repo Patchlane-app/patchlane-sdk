@@ -9,7 +9,7 @@ dependencies:
   patchlane_flutter:
     git:
       url: https://github.com/Patchlane-app/patchlane-sdk.git
-      ref: v0.11.0
+      ref: v0.11.1
       path: packages/patchlane_flutter
 ```
 

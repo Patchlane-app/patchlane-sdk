@@ -178,17 +178,17 @@ class CodepushClient {
   }
 
   /// Whether the engine brings the assets a patch changed: it says so in
-  /// `PATCHLANE_CODEPUSH_ENGINE`. Where it does not, the server is not asked for
+  /// `PATCHLANE_ENGINE`. Where it does not, the server is not asked for
   /// patches that changed assets: their code was built with them.
   static bool engineTakesAssets() =>
-      (Platform.environment['PATCHLANE_CODEPUSH_ENGINE'] ?? '')
+      (Platform.environment['PATCHLANE_ENGINE'] ?? '')
           .split(',')
           .contains('assets');
 
   /// Whether the engine records a signal that ends the process, for the next
-  /// launch to report (iOS): it says so in `PATCHLANE_CODEPUSH_ENGINE`.
+  /// launch to report (iOS): it says so in `PATCHLANE_ENGINE`.
   static bool engineRecordsCrashes() =>
-      (Platform.environment['PATCHLANE_CODEPUSH_ENGINE'] ?? '')
+      (Platform.environment['PATCHLANE_ENGINE'] ?? '')
           .split(',')
           .contains('crash');
 
