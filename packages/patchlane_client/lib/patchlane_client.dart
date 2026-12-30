@@ -22,6 +22,7 @@ import 'package:dynamic_modules/dynamic_modules.dart' as dm;
 import 'src/container.dart';
 import 'src/crash_record.dart';
 import 'src/release_library.dart';
+import 'src/told.dart';
 
 export 'src/container.dart' show PatchContainer;
 
@@ -335,6 +336,8 @@ class CodepushClient {
   }
 
   File get _patchFile => File('${directory.path}/patch.cpatch');
+  // The start of a patch the server knows of.
+  Told get _told => Told(File('${directory.path}/told'));
   File get _deviceFile => File('${directory.path}/device_id');
   File get _bootingFile => File('${directory.path}/booting');
   File get _badFile => File('${directory.path}/bad.json');
@@ -788,7 +791,7 @@ class CodepushClient {
     final started = _unreported;
     if (started != null) {
       _unreported = null;
-      await _report(server, app, releaseId, started);
+      await _reportStart(server, app, releaseId, started);
     }
     final ended = _endedEarly;
     _endedEarly = null;
@@ -1222,12 +1225,27 @@ class CodepushClient {
     }
   }
 
-  Future<void> _report(
-      Uri server, String app, String releaseId, CodepushResult result) async {
-    if (result.outcome == CodepushOutcome.none && result.patchNumber == null) {
+  /// Reports the result of [start]. That the patch runs is told once, when
+  /// the server took it; anything else each time it happens.
+  Future<void> _reportStart(
+      Uri server, String app, String releaseId, CodepushResult started) async {
+    if (started.outcome != CodepushOutcome.applied) {
+      if (started.outcome != CodepushOutcome.none) _told.forget();
+      await _report(server, app, releaseId, started);
       return;
     }
-    await _post(server, app, {
+    final what = '$releaseId ${started.patchNumber} ${started.message}';
+    if (_told.has(what)) return;
+    if (await _report(server, app, releaseId, started)) _told.keep(what);
+  }
+
+  /// Whether the server took the report, or there was nothing to report.
+  Future<bool> _report(
+      Uri server, String app, String releaseId, CodepushResult result) async {
+    if (result.outcome == CodepushOutcome.none && result.patchNumber == null) {
+      return true;
+    }
+    return _post(server, app, {
       'build_id': releaseId,
       'patch': result.patchNumber,
       'outcome': result.outcome.name,

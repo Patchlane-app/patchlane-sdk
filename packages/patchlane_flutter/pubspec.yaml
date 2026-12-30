@@ -1,7 +1,7 @@
 name: patchlane_flutter
 description: Marks a code push patch healthy once the app has drawn with it, drops one that breaks the app, and reports the app's errors and crashes.
 publish_to: none
-version: 0.6.0
+version: 0.6.1
 
 environment:
   sdk: ^3.12.0
