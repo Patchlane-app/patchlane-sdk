@@ -1,0 +1,10 @@
+name: dynamic_modules
+description: What Patchlane's client calls in the engine; does nothing in an app that patchlane did not build.
+publish_to: none
+version: 0.2.0
+
+# The name must stay `dynamic_modules`: the compiler lets
+# `package:dynamic_modules/` import `dart:_internal` by that name, which the
+# library patchlane compiles in its place does.
+environment:
+  sdk: ^3.12.0-0

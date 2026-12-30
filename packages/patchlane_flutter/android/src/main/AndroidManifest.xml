@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  package="dev.patchlane.flutter">
+  <application>
+    <!-- Runs before the app and the Flutter engine start: see CodepushGuard. -->
+    <provider
+      android:name="dev.patchlane.flutter.CodepushGuardProvider"
+      android:authorities="${applicationId}.dev.patchlane.flutter.guard"
+      android:exported="false" />
+  </application>
+</manifest>

@@ -1,0 +1,17 @@
+name: patchlane_client
+description: Loads signed code push patches into an app built with the Patchlane engine.
+publish_to: none
+version: 0.10.0
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  # What the client calls in the engine. An app needs no override for it.
+  dynamic_modules:
+    path: ../dynamic_modules
+  patchlane_diff:
+    path: ../patchlane_diff
+
+dev_dependencies:
+  test: ^1.34.0
