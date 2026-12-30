@@ -21,6 +21,7 @@ import 'package:dynamic_modules/dynamic_modules.dart' as dm;
 
 import 'src/container.dart';
 import 'src/crash_record.dart';
+import 'src/install_challenge.dart';
 import 'src/release_library.dart';
 import 'src/told.dart';
 
@@ -304,6 +305,14 @@ class CodepushClient {
   /// the engine records a crash itself ([engineRecordsCrashes]). Null, or a
   /// null result, when nothing is known.
   Future<CodepushExit?> Function(int? pid)? exitInfo;
+
+  /// Asks the hardware of the phone to vouch for [challenge]: that this is a
+  /// real phone, with the real app on it. The result goes with the report of
+  /// an installed patch, so that nobody can make installs up that the app's
+  /// owner pays for. package:patchlane_flutter sets this on Android and iOS.
+  /// Null, or a null result, when the phone cannot: the patch is installed
+  /// and reported all the same.
+  Future<Map<String, Object?>?> Function(Uint8List challenge)? proof;
 
   // The process of the launch before this one and the patch it ran, until
   // checkForUpdate() asked how it ended.
@@ -1245,13 +1254,41 @@ class CodepushClient {
     if (result.outcome == CodepushOutcome.none && result.patchNumber == null) {
       return true;
     }
+    final device = deviceId, patch = result.patchNumber;
+    final installed = patch != null &&
+        (result.outcome == CodepushOutcome.applied ||
+            result.outcome == CodepushOutcome.pendingRestart);
+    final proved =
+        installed ? await _prove(app, device, releaseId, patch) : null;
     return _post(server, app, {
       'build_id': releaseId,
-      'patch': result.patchNumber,
+      'patch': patch,
       'outcome': result.outcome.name,
       'message': result.message,
-      'device': deviceId,
+      'device': device,
+      'proof': ?proved,
     });
+  }
+
+  // The last proof: a patch may be reported twice, installed and applied.
+  ({String of, Map<String, Object?> proof})? _proved;
+
+  /// A proof of this one install, or null. A phone that does not answer does
+  /// not hold up the report for long.
+  Future<Map<String, Object?>?> _prove(
+      String app, String device, String releaseId, int patch) async {
+    final ask = proof;
+    if (ask == null) return null;
+    final of = '$app $device $releaseId $patch';
+    if (_proved?.of == of) return _proved!.proof;
+    try {
+      final got = await ask(installChallenge(app, device, releaseId, patch))
+          .timeout(const Duration(seconds: 10));
+      if (got != null) _proved = (of: of, proof: got);
+      return got;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Whether the server took the report.

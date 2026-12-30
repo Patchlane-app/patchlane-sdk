@@ -9,7 +9,7 @@ dependencies:
   patchlane_flutter:
     git:
       url: https://github.com/Patchlane-app/patchlane-sdk.git
-      ref: v0.10.1
+      ref: v0.11.0
       path: packages/patchlane_flutter
 ```
 
@@ -24,7 +24,7 @@ The lines for `main.dart` and the Android setting are in the guide: [Add Patchla
 
 ## What it sends
 
-The app ID, the build, the platform, the patch that runs, and a random number the app makes for itself, so that a rollout can go to a share of the phones. It is not a hardware ID, and a new install makes a new one. With `guardCodepush`, the text and the stack trace of errors go too.
+The app ID, the build, the platform, the patch that runs, and a random number the app makes for itself, so that a rollout can go to a share of the phones. It is not a hardware ID, and a new install makes a new one. With `guardCodepush`, the report of an installed patch also carries a proof from the hardware of the phone (Android key attestation, Apple App Attest) that the phone and the app are real, so that nobody can make up installs. It needs no setup. With `guardCodepush`, the text and the stack trace of errors go too.
 
 ## What it trusts
 

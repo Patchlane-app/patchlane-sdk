@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart' show FlutterErrorDetails;
 
 import 'src/exit.dart';
 import 'src/guard.dart';
+import 'src/proof.dart';
 
 export 'package:patchlane_client/patchlane_client.dart';
 
@@ -29,6 +30,9 @@ export 'src/guard.dart';
 /// that launch ended. A crash that kills the process leaves no Dart error,
 /// and this is what `patchlane errors` shows of it. On iOS the engine records a
 /// crash itself and [client] needs nothing from here.
+///
+/// And lets [client] send a proof with the report of an installed patch that
+/// it comes from a real phone with the real app (see [CodepushClient.proof]).
 CodepushGuard guardCodepush(
   CodepushClient client, {
   Duration healthyAfter = const Duration(seconds: 2),
@@ -40,6 +44,7 @@ CodepushGuard guardCodepush(
         ? null
         : CodepushExit(exit.reason, trace: exit.trace, crashed: exit.crashed);
   };
+  client.proof ??= installProof;
   return CodepushGuard.install(
     _Client(client),
     healthyAfter: healthyAfter,

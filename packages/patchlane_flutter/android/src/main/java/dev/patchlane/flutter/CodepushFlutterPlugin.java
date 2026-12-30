@@ -6,6 +6,8 @@ import android.content.Context;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 
 import androidx.annotation.NonNull;
 
@@ -17,6 +19,12 @@ import io.flutter.plugin.common.MethodChannel.Result;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.security.KeyPairGenerator;
+import java.security.KeyStore;
+import java.security.cert.Certificate;
+import java.security.spec.ECGenParameterSpec;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +32,8 @@ import java.util.Map;
 /**
  * Tells the Dart side how the previous process of the app ended, from the
  * system's own record of it (ApplicationExitInfo, Android 11 and later): a
- * patch that kills the process leaves no Dart error to report.
+ * patch that kills the process leaves no Dart error to report. And has the
+ * phone's hardware vouch for a report of an installed patch (key attestation).
  */
 public class CodepushFlutterPlugin implements FlutterPlugin, MethodCallHandler {
   // A tombstone holds every thread and the memory around its registers.
@@ -42,6 +51,23 @@ public class CodepushFlutterPlugin implements FlutterPlugin, MethodCallHandler {
 
   @Override
   public void onMethodCall(@NonNull MethodCall call, @NonNull Result result) {
+    if (call.method.equals("proof")) {
+      final byte[] challenge = call.argument("challenge");
+      final Handler main = new Handler(Looper.getMainLooper());
+      // The phone's hardware takes from a tenth of a second to a few.
+      new Thread(() -> {
+        List<byte[]> chain = null;
+        try {
+          chain = attested(challenge);
+        } catch (Throwable e) {
+          // Then the phone cannot.
+        }
+        final Map<String, Object> answer =
+            chain == null ? null : Collections.singletonMap("certificates", chain);
+        main.post(() -> result.success(answer));
+      }, "codepush-proof").start();
+      return;
+    }
     if (!call.method.equals("lastExit")) {
       result.notImplemented();
       return;
@@ -60,6 +86,37 @@ public class CodepushFlutterPlugin implements FlutterPlugin, MethodCallHandler {
       final Map<String, Object> answer = exit;
       main.post(() -> result.success(answer));
     }, "codepush-exit").start();
+  }
+
+  /**
+   * The certificates of a new key made with challenge, its own first. The key
+   * is of no other use: it is deleted right away.
+   */
+  private static List<byte[]> attested(byte[] challenge) throws Exception {
+    String alias = "dev.patchlane.proof." + System.nanoTime();
+    KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+    store.load(null);
+    try {
+      KeyPairGenerator generator =
+          KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
+      generator.initialize(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+          .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
+          .setDigests(KeyProperties.DIGEST_SHA256)
+          .setAttestationChallenge(challenge)
+          .build());
+      generator.generateKeyPair();
+      Certificate[] chain = store.getCertificateChain(alias);
+      if (chain == null || chain.length < 2) {
+        return null;
+      }
+      List<byte[]> out = new ArrayList<>();
+      for (Certificate c : chain) {
+        out.add(c.getEncoded());
+      }
+      return out;
+    } finally {
+      store.deleteEntry(alias);
+    }
   }
 
   /**
