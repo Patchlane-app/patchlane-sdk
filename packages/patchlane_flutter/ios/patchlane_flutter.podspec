@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'patchlane_flutter'
-  s.version          = '0.7.0'
+  s.version          = '0.7.1'
   s.summary          = 'Code push for Flutter apps.'
   s.homepage         = 'https://github.com/Patchlane-app/patchlane-sdk'
   s.license          = { :type => 'See LICENSE of the SDK' }
