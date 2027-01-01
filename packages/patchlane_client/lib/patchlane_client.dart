@@ -330,6 +330,13 @@ class CodepushClient {
 
   final List<int> _replacedIds = [];
   int? _loadedPatch;
+  // Whether the loaded patch has classes the release does not.
+  bool _loadedAddsClasses = false;
+  // Whether [start] is done: from then on the app may have made objects of
+  // the patch's classes.
+  bool _started = false;
+  // Whether [rollback] dropped a patch whose code runs on in this process.
+  bool _droppedRunsOn = false;
   String? _loadedKey;
   int? _nativePatch;
   String? _nativeKey;
@@ -434,6 +441,7 @@ class CodepushClient {
     // A patch dropped before main() ran none of the app with it.
     _droppedHere = null;
     _noteRunning();
+    _started = true;
     if (_assetsDir.existsSync()) {
       // Those of patches that are gone.
       _deleteAssets(keep: {
@@ -622,6 +630,7 @@ class CodepushClient {
     if (boot.error == null) {
       _loadedPatch = boot.patch;
       _loadedKey = installed?.keyId;
+      _loadedAddsClasses = installed?.addsClasses ?? true;
       _replacedIds.addAll(boot.ids);
       return CodepushResult(
         CodepushOutcome.applied,
@@ -874,8 +883,8 @@ class CodepushClient {
 
   /// Drops the running patch because the app does not work with it
   /// ([reason]), and tells [server]: [rollback], and its report. The
-  /// release's code is back at once where the patch ran as bytecode, and
-  /// from the next launch where it ran natively.
+  /// release's code is back at once where the patch ran as bytecode and
+  /// adds no classes, and from the next launch otherwise.
   Future<CodepushResult> fail(String reason) async {
     if (!supported) return _unsupported;
     final result = await rollback(reason: _cut(reason, _maxMessage));
@@ -1507,7 +1516,7 @@ class CodepushClient {
             : 'replaces native patch $native: starts with the next launch',
       );
     }
-    if (_loadedPatch != null) {
+    if (_loadedPatch != null || _droppedRunsOn) {
       return CodepushResult(
         CodepushOutcome.pendingRestart,
         patchNumber: container.patchNumber,
@@ -1588,11 +1597,16 @@ class CodepushClient {
   /// Puts the release's own code back for every function the loaded patch
   /// replaced, deletes the patch and never accepts its number again. A native
   /// patch keeps running until the process ends; the next launch runs the
-  /// release.
+  /// release. So does a patch that adds classes, once [start] is done: the
+  /// app has objects of them by then, on the screen too, and the release's
+  /// code does not know them.
   Future<CodepushResult> rollback({String reason = 'rolled back'}) async {
     if (!supported) return _unsupported;
-    for (final id in _replacedIds) {
-      dm.restoreFunctionById(id);
+    final runsOn = _started && _loadedPatch != null && _loadedAddsClasses;
+    if (!runsOn) {
+      for (final id in _replacedIds) {
+        dm.restoreFunctionById(id);
+      }
     }
     _replacedIds.clear();
     final numbers = {
@@ -1610,20 +1624,25 @@ class CodepushClient {
     if (_bootingFile.existsSync()) _bootingFile.deleteSync();
     if (_crashesFile.existsSync()) _crashesFile.deleteSync();
     _deleteSnapshot();
-    // The engine keeps the file of the patch that runs open: this process
-    // reads its assets until it ends, the next launch the app's own.
-    _deleteAssets();
+    // The engine reads the app's own assets once the file of the patch's is
+    // gone. Code that runs on needs its own: the next [start] deletes them.
+    if (runsOn) _droppedRunsOn = true;
+    _deleteAssets(keep: {if (_droppedRunsOn) ?(_loadedPatch ?? _droppedHere)});
     _loadedPatch = null;
     _loadedKey = null;
     _nativePatch = null;
     _nativeKey = null;
     // The launch file keeps the patch: a native copy runs on until the
     // process ends, and what a bytecode patch made stays in it.
-    _droppedHere = number;
+    _droppedHere = number ?? _droppedHere;
     return CodepushResult(
       CodepushOutcome.rolledBack,
       patchNumber: number,
-      message: native ? '$reason; native code until the next launch' : reason,
+      message: native
+          ? '$reason; native code until the next launch'
+          : runsOn
+              ? '$reason; its code until the next launch'
+              : reason,
     );
   }
 
