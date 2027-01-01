@@ -1359,7 +1359,7 @@ class CodepushClient {
               return 'bad asset index';
             }
             final content = Uint8List.sublistView(data, offset, offset + size);
-            if (diff.sha256Hex(content) !=
+            if (dm.codepushSha256(content) !=
                 _normalize(entry['sha256'] as String)) {
               return 'asset $name is not the one the patch signed';
             }
@@ -1375,9 +1375,9 @@ class CodepushClient {
   /// [header], then the patch's library, which [library] is or, with
   /// [isDiff], is the diff of from the release's library on this device.
   /// Null when written, otherwise why the patch is refused: the library is
-  /// written only when its hash is [sha], the one the patch signed.
+  /// written only when its [treeHash] is [tree], the one the patch signed.
   static Future<String?> _buildSnapshotAway(Uint8List library, bool isDiff,
-          String sha, Uint8List header, String path) =>
+          String tree, Uint8List header, String path) =>
       _away(() {
         var built = library;
         if (isDiff) {
@@ -1392,7 +1392,7 @@ class CodepushClient {
             return 'bad diff: ${e.message}';
           }
         }
-        if (diff.sha256Hex(built) != sha) {
+        if (treeHash(built, dm.codepushSha256) != tree) {
           return 'the library is not the one the patch signed';
         }
         final out = File(path).openSync(mode: FileMode.write);
@@ -1552,7 +1552,7 @@ class CodepushClient {
       Uint8List.fromList(patch.bytecode),
       patch.isDiff,
       // The engine checks the same hash before every launch.
-      _normalize(patch.snapshotSha256!),
+      _normalize(patch.snapshotTree),
       // Not a shared library: a header with the signed container, then the
       // AOT snapshot on a page boundary. The engine checks the container,
       // then maps the snapshot with the Dart VM's ELF loader.
@@ -1759,17 +1759,17 @@ class CodepushClient {
       mldsa65Signature: container.mldsa65Signature,
       mldsa65PublicKey: key.mldsa65,
     );
-    if (!valid) throw const _Rejected('bad signature');
+    // The signatures are of the header, which has the hash of the code.
+    if (!valid ||
+        dm.codepushSha256(container.bytecode) != container.codeSha256) {
+      throw const _Rejected('bad signature');
+    }
     // Only a signed header is trusted from here on.
     if (container.isRevocation) return container;
     if (_revokedKeys().contains(id)) throw _Rejected('key $id was revoked');
     // Before the build check: an app on Play says why, whatever the build.
     if (container.isSnapshot && !nativePatches) {
       throw const _Rejected('native patches are off for this app');
-    }
-    if (container.isSnapshot && container.snapshotSha256 == null) {
-      throw const _Rejected(
-          'native patch without snapshot_sha256: make it again with patchlane');
     }
     // A bytecode patch runs on the build it was compiled against; a native
     // patch replaces the library of the release it was built for, and a

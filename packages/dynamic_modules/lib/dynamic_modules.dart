@@ -47,6 +47,9 @@ bool codepushVerifySignature(
   required Uint8List mldsa65PublicKey,
 }) => false;
 
+/// The SHA-256 of [bytes] as lowercase hex.
+String codepushSha256(Uint8List bytes) => _none();
+
 /// The public keys in the app's own signed package. Null: none were read.
 ({
   Map<String, (Uint8List, Uint8List)> signing,

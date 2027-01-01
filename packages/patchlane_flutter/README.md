@@ -12,7 +12,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final codepush = CodepushClient(
-    server: Uri.parse('https://patchlane.digitalglobalgrowth.com'),
+    server: Uri.parse('https://console.patchlane.app'),
     app: 'shop', // your app ID
   );
   await codepush.start();

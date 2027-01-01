@@ -1,6 +1,6 @@
 # Patchlane SDK
 
-What a Flutter app needs to take code push patches from [Patchlane](https://patchlane-web.digitalglobalgrowth.com).
+What a Flutter app needs to take code push patches from [Patchlane](https://patchlane.app).
 
 An app adds one package. The others come with it.
 
@@ -9,11 +9,11 @@ dependencies:
   patchlane_flutter:
     git:
       url: https://github.com/Patchlane-app/patchlane-sdk.git
-      ref: v0.11.2
+      ref: v0.12.0
       path: packages/patchlane_flutter
 ```
 
-The lines for `main.dart` and the Android setting are in the guide: [Add Patchlane to your app](https://patchlane-web.digitalglobalgrowth.com/docs/add-to-your-app/).
+The lines for `main.dart` and the Android setting are in the guide: [Add Patchlane to your app](https://patchlane.app/docs/add-to-your-app/).
 
 | Package | What it does |
 |---|---|
