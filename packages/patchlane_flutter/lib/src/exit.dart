@@ -20,7 +20,7 @@ Future<ProcessExit?> lastExit({int? pid}) async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
   try {
     final answer = await _channel.invokeMapMethod<String, Object?>(
-        'lastExit', {'pid': ?pid});
+        'lastExit', {if (pid != null) 'pid': pid});
     return answer == null ? null : exitFrom(answer);
   } catch (_) {
     // An app that did not register the plugin, or a platform error.

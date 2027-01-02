@@ -34,6 +34,7 @@ android {
     }
 
     defaultConfig {
-        minSdk = 24
+        // What Flutter up to 3.32 gives an app. The code checks for newer parts itself.
+        minSdk = 21
     }
 }

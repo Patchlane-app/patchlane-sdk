@@ -619,7 +619,8 @@ class CodepushClient {
       _loadedKey = null;
       if (_patchFile.existsSync()) _patchFile.deleteSync();
       if (_snapshotInfo()?.patch != boot.patch) {
-        _deleteAssets(keep: {?_snapshotInfo()?.patch});
+        final kept = _snapshotInfo()?.patch;
+        _deleteAssets(keep: {if (kept != null) kept});
       }
       return CodepushResult(
         CodepushOutcome.rejected,
@@ -1275,7 +1276,7 @@ class CodepushClient {
       'outcome': result.outcome.name,
       'message': result.message,
       'device': device,
-      'proof': ?proved,
+      if (proved != null) 'proof': proved,
     });
   }
 
@@ -1627,7 +1628,8 @@ class CodepushClient {
     // The engine reads the app's own assets once the file of the patch's is
     // gone. Code that runs on needs its own: the next [start] deletes them.
     if (runsOn) _droppedRunsOn = true;
-    _deleteAssets(keep: {if (_droppedRunsOn) ?(_loadedPatch ?? _droppedHere)});
+    final kept = _droppedRunsOn ? _loadedPatch ?? _droppedHere : null;
+    _deleteAssets(keep: {if (kept != null) kept});
     _loadedPatch = null;
     _loadedKey = null;
     _nativePatch = null;

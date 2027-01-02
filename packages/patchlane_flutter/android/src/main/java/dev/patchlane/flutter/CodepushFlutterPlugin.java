@@ -93,6 +93,9 @@ public class CodepushFlutterPlugin implements FlutterPlugin, MethodCallHandler {
    * is of no other use: it is deleted right away.
    */
   private static List<byte[]> attested(byte[] challenge) throws Exception {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+      return null;
+    }
     String alias = "dev.patchlane.proof." + System.nanoTime();
     KeyStore store = KeyStore.getInstance("AndroidKeyStore");
     store.load(null);
